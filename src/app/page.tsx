@@ -505,11 +505,12 @@ export default function Dashboard() {
   const handleConfirmExchange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!exchangeModalSale || !userId) return;
+    const targetId = exchangeModalSale.id;
     const prod = products.find((p) => p.id === exchangeForm.product_id) || products.find((p) => p.id === exchangeModalSale.product_id);
     const qty = Math.max(1, Number(exchangeForm.quantity) || 1);
 
     await restoreStockForSale(exchangeModalSale);
-    await supabase.from("sales").update({ status: "Обмін", sale_type: "exchange" }).eq("id", exchangeModalSale.id);
+    await supabase.from("sales").update({ status: "Обмін", sale_type: "exchange" }).eq("id", targetId);
 
     if (prod) {
       const stateSizes = { ...(prod.sizes || {}) };
@@ -535,7 +536,7 @@ export default function Dashboard() {
       profit: 0,
       customer_name: exchangeModalSale.customer_name || "Клієнт",
       status: "Очікує відправки",
-      sale_type: "exchange",
+      sale_type: "exchange" as const,
       is_cod: Boolean(exchangeModalSale.is_cod),
       prepayment: 0,
       ttn: "",
@@ -548,16 +549,16 @@ export default function Dashboard() {
     };
 
     const { data } = await supabase.from("sales").insert([newExchangeShipment]).select();
-const targetId = exchangeModalSale?.id;
-const insertedSales = (data ?? []) as Sale[];
-setSales((prev: Sale[]) => {
-  const updatedPrev = prev.map((s) =>
-    targetId && s.id === targetId
-      ? ({ ...s, status: "Обмін", sale_type: "Обмін" } as Sale)
-      : s
-  );
-  return insertedSales.length > 0 ? [...insertedSales, ...updatedPrev] : updatedPrev;
-});
+    const insertedSales = (data ?? []) as Sale[];
+
+    setSales((prev: Sale[]) => {
+      const updatedPrev = prev.map((s) =>
+        s.id === targetId
+          ? ({ ...s, status: "Обмін", sale_type: "exchange" } as Sale)
+          : s
+      );
+      return insertedSales.length > 0 ? [...insertedSales, ...updatedPrev] : updatedPrev;
+    });
     setExchangeModalSale(null);
   };
 
@@ -596,7 +597,7 @@ setSales((prev: Sale[]) => {
         alert("Помилка створення ТТН: " + (json.error || "Перевірте API ключ Нової Пошти у Vercel."));
         return;
       }
-      const ids = npModalGroup.items.map((i: Sale) => i.id);
+      const ids = npModalGroup.items.map((i: any) => i.id);
       await supabase.from("sales").update({ ttn: json.ttn, np_ref: json.ref || null, status: "В дорозі" }).in("id", ids);
       setSales((prev) => prev.map((s) => (ids.includes(s.id) ? { ...s, ttn: json.ttn, np_ref: json.ref || s.np_ref, status: "В дорозі" } : s)));
       alert(`ТТН створено: ${json.ttn}`);
