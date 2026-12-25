@@ -548,10 +548,16 @@ export default function Dashboard() {
     };
 
     const { data } = await supabase.from("sales").insert([newExchangeShipment]).select();
-    setSales((prev) => [
-      ...(data ? (data as Sale[]) : []),
-      ...prev.map((s) => (s.id === exchangeModalSale.id ? { ...s, status: "Обмін", sale_type: "exchange" } : s)),
-    ]);
+const targetId = exchangeModalSale?.id;
+const insertedSales = (data ?? []) as Sale[];
+setSales((prev: Sale[]) => {
+  const updatedPrev = prev.map((s) =>
+    targetId && s.id === targetId
+      ? ({ ...s, status: "Обмін", sale_type: "Обмін" } as Sale)
+      : s
+  );
+  return insertedSales.length > 0 ? [...insertedSales, ...updatedPrev] : updatedPrev;
+});
     setExchangeModalSale(null);
   };
 
